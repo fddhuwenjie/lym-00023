@@ -1,0 +1,172 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>俄罗斯方块 AI 对战平台</title>
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <div class="app">
+    <header class="header">
+      <h1>🎮 俄罗斯方块 AI 对战平台</h1>
+      <div class="mode-selector">
+        <button class="mode-btn active" data-mode="pve">人机对战</button>
+        <button class="mode-btn" data-mode="aivai">AI 对战</button>
+      </div>
+    </header>
+
+    <main class="main">
+      <div class="game-container">
+        <div class="player-panel left">
+          <div class="player-info">
+            <h2 class="player-name">玩家</h2>
+            <div class="ai-selector">
+              <label>AI 类型:</label>
+              <select class="ai-type" data-side="left">
+                <option value="human">人类玩家</option>
+                <option value="greedy">贪心 AI</option>
+                <option value="heuristic">启发式 AI</option>
+                <option value="neural">神经网络 AI</option>
+              </select>
+            </div>
+            <div class="stats">
+              <div class="stat"><span>得分:</span><span class="score" data-side="left">0</span></div>
+              <div class="stat"><span>消行:</span><span class="lines" data-side="left">0</span></div>
+              <div class="stat"><span>攻击:</span><span class="attack" data-side="left">0</span></div>
+              <div class="stat"><span>时间:</span><span class="time" data-side="left">0s</span></div>
+            </div>
+            <div class="hold-box">
+              <h3>暂存</h3>
+              <canvas class="hold-canvas" data-side="left" width="120" height="120"></canvas>
+            </div>
+            <div class="next-box">
+              <h3>下一个</h3>
+              <canvas class="next-canvas" data-side="left" width="120" height="120"></canvas>
+            </div>
+          </div>
+          <div class="board-wrapper">
+            <canvas class="game-canvas" data-side="left" width="300" height="600"></canvas>
+            <div class="game-over-overlay" data-side="left" style="display: none;">
+              <div class="game-over-content">
+                <h2>游戏结束</h2>
+                <p class="final-score">得分: 0</p>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <div class="battle-info">
+          <div class="controls">
+            <button id="startBtn" class="control-btn primary">开始游戏</button>
+            <button id="pauseBtn" class="control-btn">暂停</button>
+            <button id="resetBtn" class="control-btn">重置</button>
+            <button id="speedUpBtn" class="control-btn">加速</button>
+            <button id="speedDownBtn" class="control-btn">减速</button>
+            <div class="speed-display">速度: <span id="speedValue">1x</span></div>
+          </div>
+          <div class="battle-log">
+            <h3>战斗日志</h3>
+            <div class="log-content" id="logContent"></div>
+          </div>
+          <div class="replay-controls" style="display: none;">
+            <h3>回放控制</h3>
+            <div class="replay-buttons">
+              <button id="replayPrev" class="control-btn">上一步</button>
+              <button id="replayPlay" class="control-btn">播放</button>
+              <button id="replayNext" class="control-btn">下一步</button>
+              <button id="replayExit" class="control-btn">退出回放</button>
+            </div>
+            <div class="replay-progress">
+              <span id="replayStep">0 / 0</span>
+              <input type="range" id="replaySlider" min="0" max="0" value="0">
+            </div>
+          </div>
+        </div>
+
+        <div class="player-panel right">
+          <div class="board-wrapper">
+            <canvas class="game-canvas" data-side="right" width="300" height="600"></canvas>
+            <div class="game-over-overlay" data-side="right" style="display: none;">
+              <div class="game-over-content">
+                <h2>游戏结束</h2>
+                <p class="final-score">得分: 0</p>
+              </div>
+            </div>
+          </div>
+          <div class="player-info">
+            <h2 class="player-name">AI 对手</h2>
+            <div class="ai-selector">
+              <label>AI 类型:</label>
+              <select class="ai-type" data-side="right">
+                <option value="human">人类玩家</option>
+                <option value="greedy">贪心 AI</option>
+                <option value="heuristic" selected>启发式 AI</option>
+                <option value="neural">神经网络 AI</option>
+              </select>
+            </div>
+            <div class="stats">
+              <div class="stat"><span>得分:</span><span class="score" data-side="right">0</span></div>
+              <div class="stat"><span>消行:</span><span class="lines" data-side="right">0</span></div>
+              <div class="stat"><span>攻击:</span><span class="attack" data-side="right">0</span></div>
+              <div class="stat"><span>时间:</span><span class="time" data-side="right">0s</span></div>
+            </div>
+            <div class="hold-box">
+              <h3>暂存</h3>
+              <canvas class="hold-canvas" data-side="right" width="120" height="120"></canvas>
+            </div>
+            <div class="next-box">
+              <h3>下一个</h3>
+              <canvas class="next-canvas" data-side="right" width="120" height="120"></canvas>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <div class="side-panels">
+        <div class="panel leaderboard-panel">
+          <h3>🏆 排行榜</h3>
+          <div class="tabs">
+            <button class="tab-btn active" data-tab="score">按得分</button>
+            <button class="tab-btn" data-tab="time">按生存时间</button>
+          </div>
+          <div class="leaderboard-list" id="leaderboardList"></div>
+          <button id="clearLeaderboard" class="control-btn small">清空排行榜</button>
+        </div>
+
+        <div class="panel controls-panel">
+          <h3>⌨️ 操作说明</h3>
+          <div class="controls-help">
+            <div class="control-item"><span class="key">←→</span><span>左右移动</span></div>
+            <div class="control-item"><span class="key">↓</span><span>加速下落</span></div>
+            <div class="control-item"><span class="key">↑</span><span>旋转</span></div>
+            <div class="control-item"><span class="key">空格</span><span>硬下落</span></div>
+            <div class="control-item"><span class="key">C</span><span>暂存方块</span></div>
+            <div class="control-item"><span class="key">P</span><span>暂停</span></div>
+          </div>
+        </div>
+
+        <div class="panel share-panel">
+          <h3>📤 分享回放</h3>
+          <button id="exportReplay" class="control-btn">导出 JSON</button>
+          <button id="importReplay" class="control-btn">导入 JSON</button>
+          <input type="file" id="importFile" accept=".json" style="display: none;">
+          <div id="shareStatus" class="share-status"></div>
+        </div>
+      </div>
+    </main>
+  </div>
+
+  <script src="js/constants.js"></script>
+  <script src="js/tetromino.js"></script>
+  <script src="js/board.js"></script>
+  <script src="js/ai.js"></script>
+  <script src="js/player.js"></script>
+  <script src="js/controls.js"></script>
+  <script src="js/replay.js"></script>
+  <script src="js/leaderboard.js"></script>
+  <script src="js/game.js"></script>
+  <script src="js/ui.js"></script>
+  <script src="js/main.js"></script>
+</body>
+</html>

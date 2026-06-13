@@ -1,0 +1,16 @@
+{
+  "name": "tetris-ai-battle",
+  "version": "1.0.0",
+  "description": "俄罗斯方块人机/双 AI 对战平台",
+  "main": "index.html",
+  "scripts": {
+    "start": "npx http-server -p 3023 -c-1",
+    "dev": "npx http-server -p 3023 -c-1"
+  },
+  "keywords": ["tetris", "ai", "battle"],
+  "author": "",
+  "license": "MIT",
+  "devDependencies": {
+    "http-server": "^14.1.1"
+  }
+}
