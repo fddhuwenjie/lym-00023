@@ -3,8 +3,9 @@ class Game {
     this.leftPlayer = new Player('left', 'human');
     this.rightPlayer = new Player('right', 'heuristic');
     
-    this.bag = new BagRandomizer(Date.now());
-    this.sharedBag = true;
+    this.sharedSeed = Date.now();
+    this.leftBag = null;
+    this.rightBag = null;
     
     this.isRunning = false;
     this.isPaused = false;
@@ -70,12 +71,16 @@ class Game {
     this.winner = null;
     this.logs = [];
     
+    this.sharedSeed = Date.now();
+    this.leftBag = new BagRandomizer(this.sharedSeed);
+    this.rightBag = this.leftBag.clone();
+    
     this.spawnInitialPieces();
     
     this.replaySystem.startRecording();
     this.recordState('start');
     
-    this.addLog('游戏开始！');
+    this.addLog('游戏开始！双方方块序列已同步');
     
     this.gameLoop(performance.now());
   }
@@ -84,7 +89,8 @@ class Game {
     this.leftPlayer.reset();
     this.rightPlayer.reset();
     
-    this.bag = new BagRandomizer(Date.now());
+    this.leftBag = null;
+    this.rightBag = null;
     
     this.isRunning = false;
     this.isPaused = false;
@@ -112,17 +118,22 @@ class Game {
     this.addLog(this.isPaused ? '游戏暂停' : '游戏继续');
   }
 
+  getBagForPlayer(player) {
+    return player.side === 'left' ? this.leftBag : this.rightBag;
+  }
+
   spawnInitialPieces() {
-    this.leftPlayer.spawnPiece(this.bag.next());
-    this.leftPlayer.setNextPiece(this.bag.peek(1)[0]);
+    this.leftPlayer.spawnPiece(this.leftBag.next());
+    this.leftPlayer.setNextPiece(this.leftBag.peek(1)[0]);
     
-    this.rightPlayer.spawnPiece(this.bag.next());
-    this.rightPlayer.setNextPiece(this.bag.peek(1)[0]);
+    this.rightPlayer.spawnPiece(this.rightBag.next());
+    this.rightPlayer.setNextPiece(this.rightBag.peek(1)[0]);
   }
 
   spawnPieceForPlayer(player) {
-    const piece = this.bag.next();
-    const nextPiece = this.bag.peek(1)[0];
+    const bag = this.getBagForPlayer(player);
+    const piece = bag.next();
+    const nextPiece = bag.peek(1)[0];
     
     player.spawnPiece(piece);
     player.setNextPiece(nextPiece);
@@ -168,8 +179,23 @@ class Game {
     }
     
     if (player.ai && player.ai.hasMoreActions()) {
+      const prevState = player.currentPiece 
+        ? { x: player.currentPiece.x, y: player.currentPiece.y, rotation: player.currentPiece.rotation }
+        : null;
+      
       const action = player.ai.getNextAction();
-      this.executeAction(side, action);
+      const moved = this.executeAction(side, action);
+      
+      if (!moved && prevState && player.ai.currentActions.length > 1) {
+        const newState = player.currentPiece
+          ? { x: player.currentPiece.x, y: player.currentPiece.y, rotation: player.currentPiece.rotation }
+          : null;
+        
+        if (newState && prevState.x === newState.x && prevState.y === newState.y && prevState.rotation === newState.rotation) {
+          player.ai.currentActions = [];
+          player.ai.actionIndex = 0;
+        }
+      }
     }
   }
 
@@ -209,7 +235,7 @@ class Game {
   executeAction(side, action) {
     const player = side === 'left' ? this.leftPlayer : this.rightPlayer;
     
-    if (player.gameOver) return;
+    if (player.gameOver) return false;
     
     let moved = false;
     
@@ -245,6 +271,8 @@ class Game {
     if (moved) {
       this.recordState(action, side);
     }
+    
+    return moved;
   }
 
   handleLineClear(side, result) {
@@ -301,7 +329,8 @@ class Game {
       side,
       timestamp: Date.now(),
       gameDuration: this.gameDuration,
-      bagState: this.bag.getState()
+      leftBagState: this.leftBag ? this.leftBag.getState() : null,
+      rightBagState: this.rightBag ? this.rightBag.getState() : null
     });
   }
 

@@ -148,44 +148,7 @@ class KeyboardController {
   }
 
   executeAction(side, action) {
-    const player = side === 'left' ? this.game.leftPlayer : this.game.rightPlayer;
-    
-    if (player.gameOver) return;
-    
-    let moved = false;
-    
-    switch (action) {
-      case 'left':
-        moved = player.moveLeft();
-        break;
-      case 'right':
-        moved = player.moveRight();
-        break;
-      case 'down':
-        moved = player.moveDown();
-        break;
-      case 'rotate':
-        moved = player.rotate(1);
-        break;
-      case 'rotateCCW':
-        moved = player.rotate(-1);
-        break;
-      case 'hardDrop':
-        const result = player.hardDrop();
-        this.game.handleLineClear(side, result);
-        moved = true;
-        break;
-      case 'hold':
-        moved = player.hold();
-        if (moved && !player.currentPiece) {
-          this.game.spawnPieceForPlayer(player);
-        }
-        break;
-    }
-    
-    if (moved) {
-      this.game.recordState(action, side);
-    }
+    this.game.executeAction(side, action);
   }
 
   destroy() {

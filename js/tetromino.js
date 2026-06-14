@@ -57,6 +57,7 @@ class Tetromino {
 
 class BagRandomizer {
   constructor(seed = Date.now()) {
+    this.initialSeed = seed;
     this.bag = [];
     this.seed = seed;
     this.history = [];
@@ -93,10 +94,19 @@ class BagRandomizer {
     return this.bag.slice(0, n).map(type => new Tetromino(type));
   }
 
+  clone() {
+    const newBag = new BagRandomizer(this.initialSeed);
+    newBag.bag = [...this.bag];
+    newBag.seed = this.seed;
+    newBag.history = [...this.history];
+    return newBag;
+  }
+
   getState() {
     return {
       bag: [...this.bag],
       seed: this.seed,
+      initialSeed: this.initialSeed,
       history: [...this.history]
     };
   }
@@ -104,6 +114,7 @@ class BagRandomizer {
   setState(state) {
     this.bag = [...state.bag];
     this.seed = state.seed;
+    this.initialSeed = state.initialSeed !== undefined ? state.initialSeed : this.initialSeed;
     this.history = [...state.history];
   }
 }

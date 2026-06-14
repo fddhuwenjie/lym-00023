@@ -204,33 +204,137 @@ class AIStrategy {
     return candidates;
   }
 
-  generateActionsToTarget(board, currentPiece, targetX, targetRotation) {
-    const actions = [];
-    let piece = currentPiece.clone();
+  tryRotate(board, piece, dir) {
+    const rotatedShape = piece.getRotatedShape(dir);
+    const kicks = [0, -1, 1, -2, 2];
     
-    while (piece.rotation !== targetRotation) {
-      const dir = ((targetRotation - piece.rotation) + 4) % 4;
-      if (dir <= 2) {
-        actions.push('rotate');
-        piece.rotate(1);
-      } else {
-        actions.push('rotateCCW');
-        piece.rotate(-1);
+    for (const kick of kicks) {
+      if (board.isValidPosition(piece, kick, 0, rotatedShape)) {
+        piece.rotate(dir);
+        piece.x += kick;
+        return true;
+      }
+    }
+    return false;
+  }
+
+  generateActionsToTarget(board, currentPiece, targetX, targetRotation) {
+    const strategies = [
+      this.generateActionsRotateFirst.bind(this),
+      this.generateActionsMoveFirst.bind(this)
+    ];
+    
+    let bestActions = null;
+    let bestDistance = Infinity;
+    
+    for (const strategy of strategies) {
+      const result = strategy(board, currentPiece, targetX, targetRotation);
+      if (result && result.actions.length > 0) {
+        const finalPiece = result.finalPiece;
+        const distance = Math.abs(finalPiece.x - targetX) + Math.abs(finalPiece.rotation - targetRotation);
+        if (distance < bestDistance || (distance === bestDistance && result.actions.length < bestActions.length)) {
+          bestDistance = distance;
+          bestActions = result.actions;
+        }
       }
     }
     
-    while (piece.x !== targetX) {
-      if (piece.x < targetX) {
-        if (board.isValidPosition(piece, 1, 0)) {
-          actions.push('right');
-          piece.move(1, 0);
-        } else {
-          break;
-        }
+    if (bestActions && bestActions.length > 0) {
+      return bestActions;
+    }
+    
+    return ['hardDrop'];
+  }
+
+  generateActionsRotateFirst(board, currentPiece, targetX, targetRotation) {
+    const actions = [];
+    const piece = currentPiece.clone();
+    
+    let rotationSuccess = true;
+    while (piece.rotation !== targetRotation) {
+      const diff = ((targetRotation - piece.rotation) + 4) % 4;
+      const dir = diff <= 2 ? 1 : -1;
+      
+      if (this.tryRotate(board, piece, dir)) {
+        actions.push(dir === 1 ? 'rotate' : 'rotateCCW');
       } else {
-        if (board.isValidPosition(piece, -1, 0)) {
-          actions.push('left');
-          piece.move(-1, 0);
+        rotationSuccess = false;
+        break;
+      }
+    }
+    
+    if (!rotationSuccess) {
+      return null;
+    }
+    
+    let moveSuccess = true;
+    const maxAttempts = 20;
+    let attempts = 0;
+    while (piece.x !== targetX && attempts < maxAttempts) {
+      attempts++;
+      const dx = piece.x < targetX ? 1 : -1;
+      if (board.isValidPosition(piece, dx, 0)) {
+        piece.move(dx, 0);
+        actions.push(dx === 1 ? 'right' : 'left');
+      } else {
+        moveSuccess = false;
+        break;
+      }
+    }
+    
+    actions.push('hardDrop');
+    
+    return { actions, finalPiece: piece, success: piece.x === targetX && piece.rotation === targetRotation };
+  }
+
+  generateActionsMoveFirst(board, currentPiece, targetX, targetRotation) {
+    const actions = [];
+    const piece = currentPiece.clone();
+    
+    let moveSuccess = true;
+    const maxAttempts = 20;
+    let attempts = 0;
+    
+    const testRotatedPiece = piece.clone();
+    testRotatedPiece.rotation = targetRotation;
+    testRotatedPiece.shape = SHAPES[testRotatedPiece.type][targetRotation];
+    const pieceWidth = testRotatedPiece.getWidth();
+    let safeTargetX = Math.max(0, Math.min(targetX, COLS - pieceWidth));
+    
+    while (piece.x !== safeTargetX && attempts < maxAttempts) {
+      attempts++;
+      const dx = piece.x < safeTargetX ? 1 : -1;
+      if (board.isValidPosition(piece, dx, 0)) {
+        piece.move(dx, 0);
+        actions.push(dx === 1 ? 'right' : 'left');
+      } else {
+        break;
+      }
+    }
+    
+    let rotationSuccess = true;
+    attempts = 0;
+    while (piece.rotation !== targetRotation && attempts < 5) {
+      attempts++;
+      const diff = ((targetRotation - piece.rotation) + 4) % 4;
+      const dir = diff <= 2 ? 1 : -1;
+      
+      if (this.tryRotate(board, piece, dir)) {
+        actions.push(dir === 1 ? 'rotate' : 'rotateCCW');
+      } else {
+        rotationSuccess = false;
+        break;
+      }
+    }
+    
+    if (piece.x !== safeTargetX) {
+      attempts = 0;
+      while (piece.x !== safeTargetX && attempts < maxAttempts) {
+        attempts++;
+        const dx = piece.x < safeTargetX ? 1 : -1;
+        if (board.isValidPosition(piece, dx, 0)) {
+          piece.move(dx, 0);
+          actions.push(dx === 1 ? 'right' : 'left');
         } else {
           break;
         }
@@ -239,7 +343,7 @@ class AIStrategy {
     
     actions.push('hardDrop');
     
-    return actions;
+    return { actions, finalPiece: piece, success: piece.x === safeTargetX && piece.rotation === targetRotation };
   }
 }
 
